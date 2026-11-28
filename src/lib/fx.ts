@@ -1,5 +1,7 @@
 // Stato condiviso (mutabile) tra la transizione "proiettore" e le scene 3D.
 export const fx = {
+  /** velocita' di scorrimento forzata della pellicola, in fotogrammi/secondo (transizione) */
+  speed: 0,
   /** 0..1: la camera si tuffa nel fotogramma centrale della home */
   dolly: 0,
   /** 0..1: abbassamento di luminosita' dello schermo/pellicola (sfarfallio) */
@@ -14,6 +16,7 @@ export const fx = {
   startEnter: null as null | (() => void),
 };
 export const resetFx = () => {
+  fx.speed = 0;
   fx.dolly = 0;
   fx.flicker = 0;
   fx.boost = 0;
