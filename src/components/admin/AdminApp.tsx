@@ -16,6 +16,7 @@ export default function AdminApp() {
   const { reload } = useSite();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [adminErr, setAdminErr] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('lavori');
   const [meterKey, setMeterKey] = useState(0);
 
@@ -36,7 +37,10 @@ export default function AdminApp() {
       .select('user_id')
       .eq('user_id', session.user.id)
       .maybeSingle()
-      .then(({ data }) => setIsAdmin(!!data));
+      .then(({ data, error }) => {
+        setAdminErr(error ? error.message : null);
+        setIsAdmin(!!data);
+      });
   }, [session]);
 
   const changed = () => {
@@ -69,6 +73,12 @@ export default function AdminApp() {
         <div className="adm-card">
           <h1 className="serif">Accesso non autorizzato</h1>
           <p>Questo utente non è l&apos;amministratore del sito.</p>
+          <p className="muted">
+            Collegato come <code>{session.user.email}</code>
+            <br />
+            ID: <code>{session.user.id}</code>
+          </p>
+          {adminErr && <p className="err">Dettaglio dell&apos;errore: {adminErr}</p>}
           <button className="btn-ghost" onClick={() => supabase!.auth.signOut()}>
             Esci
           </button>

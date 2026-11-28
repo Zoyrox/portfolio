@@ -1,5 +1,6 @@
 'use client';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { fx } from '@/lib/fx';
 import { VOICES, type VoiceId } from '@/config/theme';
 import { useLang } from '@/lib/i18n';
 import { useTransition } from '@/components/transition/TransitionProvider';
@@ -11,6 +12,9 @@ export default function PageFrame({ voice, counter, children, scroll = true }: {
   const { go } = useTransition();
   const v = VOICES.find((x) => x.id === voice)!;
   const idx = VOICES.indexOf(v);
+  useEffect(() => {
+    fx.pageReady?.();
+  }, []);
   return (
     <div className="pf" style={{ ['--acc' as string]: v.color }}>
       <div className="pf-glow" />
