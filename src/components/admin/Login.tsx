@@ -2,6 +2,16 @@
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
+/** Traduce gli errori di Supabase in indicazioni utili. */
+function explain(message: string, status?: number): string {
+  const m = message.toLowerCase();
+  if (m.includes('invalid login credentials')) return 'Email o password errate. (Se sei sicuro dei dati, reimposta la password da Supabase: Authentication > Users.)';
+  if (m.includes('email not confirmed')) return "L'email non risulta confermata: in Supabase apri Authentication > Users e conferma l'utente (o ricrealo con \"Auto Confirm User\").";
+  if (m.includes('invalid api key') || m.includes('apikey') || status === 401) return 'Chiave Supabase non valida: controlla il secret NEXT_PUBLIC_SUPABASE_ANON_KEY e rifai la pubblicazione.';
+  if (m.includes('rate limit') || status === 429) return 'Troppi tentativi: attendi qualche minuto e riprova.';
+  return `Accesso non riuscito: ${message}`;
+}
+
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -12,9 +22,14 @@ export default function Login() {
     e.preventDefault();
     setBusy(true);
     setErr('');
-    const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    if (error) setErr('Accesso non riuscito: controlla email e password.');
+    try {
+      const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) setErr(explain(error.message, error.status));
+    } catch {
+      setErr('Impossibile contattare Supabase. Controlla la connessione e riprova.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
