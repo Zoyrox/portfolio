@@ -107,10 +107,12 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // versione completa (~1,2 s): la camera si tuffa nel fotogramma, lampo, poi il portfolio
+      // versione completa (~1,2 s): la pellicola gira veloce, lampo, poi il portfolio
       fx.entering = true;
       sound.startProjector();
-      tl.to(fx, { dolly: 1, duration: 1.0, ease: 'none' }, 0)
+      // la pellicola accelera e gira veloce (il bagliore cambia colore voce dopo voce), con una lieve spinta in avanti
+      tl.to(fx, { speed: 18, duration: 0.8, ease: 'power2.in' }, 0)
+        .to(fx, { dolly: 0.6, duration: 1.0, ease: 'none' }, 0)
         .to(fx, { boost: 1, duration: 1.0, ease: 'power1.in' }, 0)
         // 2 sfarfallii leggeri + 1 lampo finale = al massimo 3 eventi luminosi al secondo
         .to(fx, { flicker: 0.6, duration: 0.05 }, 0.25)

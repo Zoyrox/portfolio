@@ -77,6 +77,7 @@ export default function HomeStage() {
     const loop = (now: number) => {
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
+      car.speed = fx.speed;
       car.update(dt);
       const i0 = Math.floor(car.pos);
       const c = mix(VOICES[mod5(i0)].color, VOICES[mod5(i0 + 1)].color, car.pos - i0);
