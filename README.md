@@ -63,7 +63,7 @@ Le variabili `NEXT_PUBLIC_*` vengono inserite nel sito al momento della build: s
 
 1. Porta il codice sul ramo `main` del repository.
 2. Nel repository apri **Settings > Pages** e in **Source** scegli **GitHub Actions**.
-3. Apri **Settings > Secrets and variables > Actions > New repository secret** e crea `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` con i valori di Supabase.
+3. Apri **Settings > Secrets and variables > Actions > New repository secret** e crea `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` con i valori di Supabase. Vanno bene sia come secret del repository sia come secret dell'ambiente `github-pages`: il workflow legge entrambi.
 4. A ogni aggiornamento di `main` il workflow `.github/workflows/pages.yml` costruisce e pubblica il sito su `https://<utente>.github.io/<repository>/`.
 
 Se in futuro userai un dominio personalizzato alla radice, apri `pages.yml` e imposta `NEXT_PUBLIC_BASE_PATH` come stringa vuota.
