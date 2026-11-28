@@ -114,6 +114,15 @@ drop policy if exists "site_settings: scrittura solo admin" on public.site_setti
 create policy "site_settings: scrittura solo admin" on public.site_settings
   for all using (public.is_admin()) with check (public.is_admin());
 
+-- Permessi di accesso alle tabelle tramite l'API (servono oltre alle regole RLS).
+-- Il pubblico (anon) puo' solo leggere; chi ha fatto l'accesso (authenticated) puo' anche scrivere,
+-- ma le regole RLS qui sopra consentono la scrittura solo all'admin.
+grant usage on schema public to anon, authenticated;
+grant select on public.works, public.work_images, public.site_settings to anon, authenticated;
+grant insert, update, delete on public.works, public.work_images, public.site_settings to authenticated;
+grant select on public.admins to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+
 -- Contenuti iniziali (segnaposto evidenti, modificabili da /admin)
 insert into public.site_settings (key, value) values
   ('about', '{"photo_url": null, "photo_path": null, "photo_size": 0, "bio_it": "[Segnaposto] Scrivi qui la tua biografia.", "bio_en": "", "path": [], "software": []}'::jsonb),
