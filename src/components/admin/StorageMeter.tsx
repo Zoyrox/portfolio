@@ -5,8 +5,8 @@ import { formatBytes } from '@/lib/imageResize';
 import { getSetting } from '@/lib/settings';
 import { EMPTY_ABOUT, type AboutData } from '@/lib/data';
 
-/** Spazio usato su Supabase Storage (piano gratuito: 1 GB). */
-export default function StorageMeter({ refreshKey }: { refreshKey: number }) {
+/** Spazio usato su Supabase Storage (somma delle immagini dei lavori e della foto di Chi sono). */
+export function useStorageUsed(refreshKey: number): number | null {
   const [used, setUsed] = useState<number | null>(null);
   useEffect(() => {
     if (!supabase) return;
@@ -16,6 +16,12 @@ export default function StorageMeter({ refreshKey }: { refreshKey: number }) {
       setUsed(sum + (about.photo_size ?? 0));
     })();
   }, [refreshKey]);
+  return used;
+}
+
+/** Barra compatta (intestazione del pannello). */
+export default function StorageMeter({ refreshKey }: { refreshKey: number }) {
+  const used = useStorageUsed(refreshKey);
   if (used === null) return null;
   const pct = Math.min(100, (used / STORAGE_LIMIT_BYTES) * 100);
   return (

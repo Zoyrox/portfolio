@@ -44,8 +44,11 @@ create table if not exists public.works (
   published boolean not null default false,
   position integer not null default 0,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
 );
+-- per i database creati con una versione precedente: aggiunge la colonna del cestino
+alter table public.works add column if not exists deleted_at timestamptz;
 create index if not exists works_category_position_idx on public.works (category, position);
 
 create table if not exists public.work_images (
@@ -89,7 +92,7 @@ alter table public.site_settings enable row level security;
 
 drop policy if exists "works: lettura pubblica dei pubblicati" on public.works;
 create policy "works: lettura pubblica dei pubblicati" on public.works
-  for select using (published = true or public.is_admin());
+  for select using ((published = true and deleted_at is null) or public.is_admin());
 
 drop policy if exists "works: scrittura solo admin" on public.works;
 create policy "works: scrittura solo admin" on public.works
@@ -99,7 +102,7 @@ drop policy if exists "work_images: lettura se il lavoro e' pubblicato" on publi
 create policy "work_images: lettura se il lavoro e' pubblicato" on public.work_images
   for select using (
     public.is_admin()
-    or exists (select 1 from public.works w where w.id = work_images.work_id and w.published = true)
+    or exists (select 1 from public.works w where w.id = work_images.work_id and w.published = true and w.deleted_at is null)
   );
 
 drop policy if exists "work_images: scrittura solo admin" on public.work_images;

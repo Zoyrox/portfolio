@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { THEME } from '@/config/theme';
-import { fx } from '@/lib/fx';
+import { tilt } from '@/lib/tilt';
 import type { Quality } from '@/lib/quality';
 import { buildStrip, paintFilm, type Strip } from '@/components/home/film';
 import { clamp01, easeInOutCubic, easeOutCubic, makeBeam, makePost, setupEnvironment, type BeamObj, type Post } from '@/components/home/filmWorld';
@@ -13,6 +13,8 @@ export interface PortNav {
   pos: number;
   /** 0..1: ingresso (la camera esce dal fotogramma) */
   enter: number;
+  /** colore del bagliore (sRGB 0..1), animato dal portfolio */
+  acc: [number, number, number];
 }
 
 interface Props {
@@ -44,9 +46,9 @@ function Content({ covers, accent, quality, nav, onReady, onLowFps, watchFps }: 
   const ready = useRef(false);
   const fps = useRef({ frames: 0, acc: 0, fired: false });
   const acc = useRef(new THREE.Color(accent));
+  const par = useRef({ x: 0, y: 0, sx: 0, sy: 0 });
   const A = useRef(new THREE.Vector3());
   const B = useRef(new THREE.Vector3());
-  acc.current.set(accent);
 
   useEffect(() => {
     let alive = true;
@@ -143,6 +145,16 @@ function Content({ covers, accent, quality, nav, onReady, onLowFps, watchFps }: 
     st.current.post?.resize(size.width, size.height);
   }, [size]);
 
+  useEffect(() => {
+    if (!matchMedia('(pointer: fine)').matches) return;
+    const mv = (e: PointerEvent) => {
+      par.current.x = (e.clientX / innerWidth) * 2 - 1;
+      par.current.y = (e.clientY / innerHeight) * 2 - 1;
+    };
+    window.addEventListener('pointermove', mv);
+    return () => window.removeEventListener('pointermove', mv);
+  }, []);
+
   useFrame((state, dt) => {
     const o = st.current;
     const cp = o.cp;
@@ -158,13 +170,17 @@ function Content({ covers, accent, quality, nav, onReady, onLowFps, watchFps }: 
     const l1 = phone ? new THREE.Vector3(cp.x + 5, cp.y + 0.5, cp.z - 10) : new THREE.Vector3(cp.x + 10, cp.y + 0.8, cp.z - 10);
     const n = easeInOutCubic(0); // il movimento tra lavori e' gia' nella posizione animata
     void n;
-    const shift = nav.pos * 3; // scorrimento laterale tra i lavori
-    cam.position.set(THREE.MathUtils.lerp(c0.x, c1.x, e) + shift * 0.0, THREE.MathUtils.lerp(c0.y, c1.y, e), THREE.MathUtils.lerp(c0.z, c1.z, e));
+    const tx = tilt.active ? tilt.x : par.current.x;
+    const ty = tilt.active ? tilt.y : par.current.y;
+    par.current.sx += (tx - par.current.sx) * Math.min(1, dt * 3);
+    par.current.sy += (ty - par.current.sy) * Math.min(1, dt * 3);
+    cam.position.set(THREE.MathUtils.lerp(c0.x, c1.x, e) + par.current.sx * 1.6 * e, THREE.MathUtils.lerp(c0.y, c1.y, e) - par.current.sy * 0.6 * e, THREE.MathUtils.lerp(c0.z, c1.z, e));
     cam.lookAt(THREE.MathUtils.lerp(l0.x, l1.x, e), THREE.MathUtils.lerp(l0.y, l1.y, e), THREE.MathUtils.lerp(l0.z, l1.z, e));
     cam.fov = phone ? 50 : 38;
     cam.aspect = aspect;
     cam.updateProjectionMatrix();
     o.strip?.setOffset(nav.pos);
+    acc.current.setRGB(nav.acc[0], nav.acc[1], nav.acc[2], THREE.SRGBColorSpace);
     const post = o.post;
     if (post) {
       post.U.acc.value = acc.current;

@@ -5,7 +5,46 @@ import { useLang } from '@/lib/i18n';
 import { workCover, workDescription, workTitle, type Work } from '@/lib/data';
 import { parseVideo } from '@/lib/video';
 import { prefersReducedMotion } from '@/lib/quality';
+import { sound } from '@/lib/audio';
 import ProjScreen from './ProjScreen';
+
+/** Stampa con lente d'ingrandimento (solo con mouse): il cursore diventa una lente sopra l'immagine. */
+function Print({ src, alt, caption, eager }: { src: string; alt: string; caption: string; eager: boolean }) {
+  const loupe = useRef<HTMLDivElement>(null);
+  const hide = () => {
+    if (loupe.current) loupe.current.style.display = 'none';
+    document.documentElement.classList.remove('loupe-on');
+  };
+  const move = (e: React.PointerEvent<HTMLElement>) => {
+    const L = loupe.current;
+    if (e.pointerType !== 'mouse' || !L) return;
+    const img = e.currentTarget.querySelector('img') as HTMLImageElement | null;
+    if (!img) return;
+    const r = img.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    if (x < 0 || y < 0 || x > r.width || y > r.height) return hide();
+    const fr = e.currentTarget.getBoundingClientRect();
+    const size = 170;
+    const zoom = 2.4;
+    L.style.display = 'block';
+    L.style.left = `${e.clientX - fr.left - size / 2}px`;
+    L.style.top = `${e.clientY - fr.top - size / 2}px`;
+    L.style.backgroundImage = `url("${img.currentSrc || src}")`;
+    L.style.backgroundSize = `${r.width * zoom}px ${r.height * zoom}px`;
+    L.style.backgroundPosition = `${-(x * zoom - size / 2)}px ${-(y * zoom - size / 2)}px`;
+    document.documentElement.classList.add('loupe-on');
+  };
+  useEffect(() => hide, []);
+  return (
+    <figure className="wv-print" onPointerMove={move} onPointerLeave={hide}>
+      {/* mai ritagliata: object-fit contain, dimensioni naturali */}
+      <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} draggable={false} />
+      <figcaption>{caption}</figcaption>
+      <div className="wv-loupe" ref={loupe} />
+    </figure>
+  );
+}
 
 export type ViewAnim = 'first' | 'enter-next' | 'enter-prev' | 'leave-next' | 'leave-prev' | 'none';
 
@@ -29,6 +68,8 @@ export default function WorkView({ work, index, total, anim, play, onLeft }: Pro
   const slidesN = (hasVideo ? 1 : 0) + imgs.length;
   const [cur, setCur] = useState(0);
   const sc = useRef<HTMLDivElement>(null);
+  const flashEl = useRef<HTMLDivElement>(null);
+  const prevCur = useRef(0);
   const media = useRef<HTMLDivElement>(null);
   const info = useRef<HTMLDivElement>(null);
   const hidden = anim === 'first' && !play;
@@ -84,7 +125,19 @@ export default function WorkView({ work, index, total, anim, play, onLeft }: Pro
 
   useEffect(() => {
     setCur(0);
+    prevCur.current = 0;
   }, [work.id]);
+
+  // scatto di diapositiva: suono, lampo e ingrandimento quando si passa a un'altra immagine
+  useEffect(() => {
+    if (prevCur.current === cur) return;
+    prevCur.current = cur;
+    sound.slide();
+    if (prefersReducedMotion()) return;
+    const tgt = sc.current?.children[cur]?.querySelector('.wv-print, .wv-proj');
+    if (tgt) gsap.fromTo(tgt, { scale: 0.93, opacity: 0.55 }, { scale: 1, opacity: 1, duration: 0.45, ease: 'power3.out' });
+    if (flashEl.current) gsap.fromTo(flashEl.current, { opacity: 0 }, { opacity: 0.35, duration: 0.08, yoyo: true, repeat: 1 });
+  }, [cur]);
 
   const onScroll = () => {
     const el = sc.current;
@@ -97,6 +150,7 @@ export default function WorkView({ work, index, total, anim, play, onLeft }: Pro
     <section className="wv" style={hidden ? { opacity: 1 } : undefined} aria-label={title}>
       <div className="wv-media" ref={media}>
         {hasVideo && <div className="wv-beam" aria-hidden="true" />}
+        <div className="wv-flash" ref={flashEl} aria-hidden="true" />
         <div className="wv-slides" ref={sc} onScroll={onScroll} data-ui>
           {hasVideo && (
             <div className="wv-slide">
@@ -105,13 +159,7 @@ export default function WorkView({ work, index, total, anim, play, onLeft }: Pro
           )}
           {imgs.map((im, i) => (
             <div className="wv-slide" key={im.id}>
-              <figure className="wv-print">
-                {/* mai ritagliata: object-fit contain, dimensioni naturali */}
-                <img src={im.url} alt={`${title} — ${t('image')} ${i + 1}`} loading={i === 0 ? 'eager' : 'lazy'} draggable={false} />
-                <figcaption>
-                  {t('image')} {label}
-                </figcaption>
-              </figure>
+              <Print src={im.url} alt={`${title} — ${t('image')} ${i + 1}`} caption={`${t('image')} ${label}`} eager={i === 0} />
             </div>
           ))}
           {slidesN === 0 && (

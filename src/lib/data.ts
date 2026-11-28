@@ -28,6 +28,10 @@ export interface Work {
   published: boolean;
   position: number;
   images: WorkImage[];
+  /** presente solo se lo schema ha la colonna: lavoro nel cestino */
+  deleted_at?: string | null;
+  updated_at?: string;
+  created_at?: string;
 }
 
 export interface AboutData {
@@ -80,10 +84,10 @@ export async function fetchSite(): Promise<SiteData> {
   if (!supabase) {
     return { works: SAMPLE_WORKS, about: SAMPLE_ABOUT, contacts: SAMPLE_CONTACTS, demo: true };
   }
-  const [w, s] = await Promise.all([
-    supabase.from('works').select('*, work_images(*)').eq('published', true).order('position', { ascending: true }),
-    supabase.from('site_settings').select('key, value'),
-  ]);
+  const q = () => supabase!.from('works').select('*, work_images(*)').eq('published', true).order('position', { ascending: true });
+  let [w, s] = await Promise.all([q().is('deleted_at', null), supabase.from('site_settings').select('key, value')]);
+  // schema non ancora aggiornato (manca la colonna deleted_at): si legge senza il filtro del cestino
+  if (w.error && /deleted_at/.test(w.error.message)) w = await q();
   const settings = Object.fromEntries((s.data ?? []).map((r: { key: string; value: unknown }) => [r.key, r.value]));
   return {
     works: mapRows((w.data ?? []) as Row[]),

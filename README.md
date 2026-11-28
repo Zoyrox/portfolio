@@ -23,6 +23,8 @@ Parametri utili nell'indirizzo, per fare delle prove: `?q=low` forza la qualità
 
 Nella home i comandi sono: rotella del mouse, trackpad, trascinamento con il mouse, swipe sul telefono, frecce della tastiera. La pellicola si aggancia sempre a un fotogramma. Un clic su una voce laterale la porta al centro, un clic su quella centrale la apre (anche Invio o Spazio). Il pulsante IT/EN cambia lingua, l'altoparlante attiva o disattiva i suoni (la scelta viene ricordata).
 
+Altre cose da sapere sul sito: al primo accesso compare un conto alla rovescia da pellicola (5-4-3-2-1) mentre la scena si prepara; su PC il cursore diventa un mirino e sopra le immagini del portfolio compare una lente d'ingrandimento; sul telefono, inclinando il dispositivo, pellicola e primo piano si muovono leggermente (su iPhone chiede il consenso al primo tocco); il colore del bagliore del portfolio si adatta ai colori dell'immagine che stai guardando. I suoni (scatto della pellicola, otturatore, diapositiva, ciak e un leggero ronzio di proiettore) si regolano dal menu accanto all'altoparlante: volume e ronzio si possono spegnere, e la scelta viene ricordata.
+
 Le pagine Fotografia, Cinema e Grafica mostrano un lavoro alla volta in primo piano, come una stampa vintage (o uno schermo da proiezione per i video), sopra la pellicola 3D sfocata. Si passa al lavoro successivo con la rotella, lo swipe verticale, le frecce su/giù o toccando la striscia di miniature in basso; se un lavoro ha più immagini si scorrono di lato. Le immagini non vengono mai ritagliate. I video sono solo link YouTube o Vimeo: si vede la miniatura e il player parte al clic.
 
 ## 3. Cambiare colori e resa vintage
@@ -86,8 +88,12 @@ Se il sito sta in una sottocartella del dominio, imposta `NEXT_PUBLIC_BASE_PATH=
 
 Apri `https://tuo-sito/admin/` e accedi con l'email e la password create su Supabase. Funziona anche da telefono.
 
-- **Lavori**: crea, modifica, elimina e riordina (frecce su/giù oppure trascinamento). Per ogni lavoro: categoria, titolo e descrizione in italiano e inglese (se manca l'inglese si mostra l'italiano), anno, immagini, link video, copertina (stella) e stato Bozza/Pubblicato. Il pulsante **Anteprima** mostra il lavoro com'è sul sito.
-- **Immagini**: trascina i file nell'area tratteggiata. Vengono ridimensionate nel browser (lato lungo 2400 px, formato WebP) e caricate direttamente su Supabase Storage.
+- **Dashboard**: lavori totali, pubblicati, bozze, spazio usato, lavori per categoria, azioni rapide e ultime modifiche.
+- **Lavori**: crea, modifica, duplica, sposta nel cestino e riordina (frecce su/giù oppure trascinamento). Per ogni lavoro: categoria, titolo e descrizione in italiano e inglese (se manca l'inglese si mostra l'italiano), anno, immagini, link video, copertina (stella) e stato Bozza/Pubblicato.
+- **Anteprima dal vivo**: a destra dell'editor (su telefono con il pulsante Anteprima) vedi il lavoro con gli stessi componenti del sito, su telefono o PC, in italiano o inglese, mentre scrivi.
+- **Salvataggio automatico**: una copia locale delle modifiche viene salvata mentre scrivi (se chiudi per sbaglio, alla riapertura puoi ripristinarla). I lavori in bozza vengono salvati in automatico anche su Supabase; i lavori già pubblicati non cambiano finché non premi **Salva**.
+- **Cestino**: i lavori eliminati si possono ripristinare o cancellare per sempre (con i loro file). Il cestino richiede la colonna `deleted_at`: se il progetto Supabase esisteva già, riesegui `supabase/schema.sql` nello SQL Editor (si può rieseguire senza danni).
+- **Immagini**: trascina anche più file insieme nell'area tratteggiata. Vengono ridimensionate nel browser (lato lungo 2400 px, formato WebP) e caricate direttamente su Supabase Storage, 3 alla volta, con la barra di avanzamento su ogni riquadro. Si riordinano trascinando (o con le frecce ‹ ›).
 - **Video**: incolla un link YouTube o Vimeo. Per YouTube la miniatura è automatica; per Vimeo viene letta al salvataggio.
 - **Chi sono**: foto, biografia (IT/EN), percorso e programmi usati.
 - **Contatti**: email, Instagram e profilo YouTube/Vimeo. I campi vuoti non compaiono sul sito. Non c'è nessun modulo.
@@ -117,7 +123,7 @@ Per evitare la pausa, il repository include `.github/workflows/keepalive.yml`: d
 - `src/app/`: pagine (home, categorie, chi sono, contatti, admin).
 - `src/components/home/`: scena 3D della home (pellicola 35 mm in `film.ts`, faro e post-processing in `filmWorld.ts`), comandi del carosello, titolo.
 - `src/components/transition/`: transizione "proiettore".
-- `src/components/work/`: portfolio (scena 3D di sfondo, stampe in primo piano, navigazione). `src/components/pages/`: Chi sono e Contatti. `src/components/admin/`: pannello admin.
+- `src/components/work/`: portfolio (scena 3D di sfondo, stampe in primo piano, navigazione). `src/components/pages/`: Chi sono e Contatti (stesso stile, con il ciak). `src/components/admin/`: pannello admin.
 - `src/lib/`: Supabase, dati, lingue, audio, qualità, ridimensionamento immagini.
 - `src/icons/icons.ts`: le cinque icone originali (fotocamera, cinepresa, penna Bézier, persona, busta).
 - `src/data/sample.ts`: dati di esempio della modalità demo.

@@ -2,11 +2,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import gsap from 'gsap';
-import { VOICES, type Category } from '@/config/theme';
+import { VOICES, hexToRgb, type Category } from '@/config/theme';
 import { useSite } from '@/lib/DataProvider';
 import { useLang } from '@/lib/i18n';
 import { workCover, type Work } from '@/lib/data';
 import { sound } from '@/lib/audio';
+import { dominantColor } from '@/lib/color';
+import { tilt } from '@/lib/tilt';
+import Leader from '@/components/ui/Leader';
 import { fx } from '@/lib/fx';
 import { detectQuality, hasWebGL, prefersReducedMotion, type Quality } from '@/lib/quality';
 import { iconSvg } from '@/icons/icons';
@@ -17,6 +20,7 @@ import type { PortNav } from './PortScene';
 
 const PortScene = dynamic(() => import('./PortScene'), { ssr: false });
 const pad = (n: number) => String(n).padStart(2, '0');
+const preloaded = new Set<string>();
 
 /** Portfolio di una categoria: pellicola 3D sfocata sullo sfondo, lavoro in primo piano, navigazione animata. */
 export default function PortfolioStage({ categoria }: { categoria: Category }) {
@@ -28,7 +32,9 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
   const covers = useMemo(() => list.slice(0, 5).map(workCover), [list]);
 
   const stage = useRef<HTMLDivElement>(null);
-  const nav = useRef<PortNav>({ pos: 0, enter: 0 }).current;
+  const nav = useRef<PortNav>({ pos: 0, enter: 0, acc: [0.23, 0.51, 0.96] }).current;
+  const layer = useRef<HTMLDivElement>(null);
+  const accObj = useRef({ r: 0, g: 0, b: 0 });
   const [view, setView] = useState<{ cur: number; prev: number | null; dir: 1 | -1 }>({ cur: 0, prev: null, dir: 1 });
   const [play, setPlay] = useState(false);
   const [quality, setQuality] = useState<Quality | null>(null);
@@ -48,9 +54,12 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
     began.current = true;
     playRef.current = true;
     setPlay(true);
+    if (categoria === 'fotografia') sound.shutter();
+    else if (categoria === 'cinema') sound.clap();
+    else sound.slide();
     if (prefersReducedMotion()) nav.enter = 1;
     else gsap.to(nav, { enter: 1, duration: 1.3, ease: 'power2.out' });
-  }, [nav]);
+  }, [nav, categoria]);
 
   useEffect(() => {
     const qs = new URLSearchParams(location.search);
@@ -61,6 +70,7 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
     via.current = fx.entering;
     if (via.current) fx.startEnter = begin;
     if (!gl) {
+      setSceneDone(true);
       fx.pageReady?.();
       if (!via.current) begin();
     }
@@ -75,7 +85,9 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
       const next = Math.max(0, Math.min(n - 1, to));
       if (lock.current || !playRef.current || next === curRef.current) return;
       lock.current = true;
-      sound.tick();
+      if (categoria === 'fotografia') sound.shutter();
+      else if (categoria === 'grafica') sound.slide();
+      else sound.tick();
       stepped.current = true;
       const d = next > curRef.current ? 1 : -1;
       setView((v) => ({ cur: next, prev: v.cur, dir: d }));
@@ -83,7 +95,7 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
       gsap.to(nav, { pos: next, duration: 1, ease: 'power3.inOut' });
       setTimeout(() => (lock.current = false), 850);
     },
-    [nav],
+    [nav, categoria],
   );
 
   // rotella, swipe verticale, tastiera
@@ -138,19 +150,91 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
   }, [step]);
 
   // con l'arrivo diretto (senza transizione) l'ingresso parte appena la scena e' pronta
+  const [sceneDone, setSceneDone] = useState(false);
   const sceneReady = () => {
+    setSceneDone(true);
     fx.pageReady?.();
     if (!via.current) begin();
   };
   // senza lavori o senza 3D non c'e' nulla da attendere
   useEffect(() => {
     if (!loading && list.length === 0 && quality) {
+      setSceneDone(true);
       fx.pageReady?.();
       if (!via.current) begin();
     }
   }, [loading, list.length, quality, begin]);
 
   const cur = Math.min(view.cur, Math.max(0, list.length - 1));
+
+  // bagliore: il colore della categoria si mescola con quello dominante dell'immagine corrente
+  useEffect(() => {
+    const base = hexToRgb(voice.color);
+    const apply = () => {
+      stage.current?.style.setProperty('--acc', `rgb(${Math.round(accObj.current.r)},${Math.round(accObj.current.g)},${Math.round(accObj.current.b)})`);
+      nav.acc = [accObj.current.r / 255, accObj.current.g / 255, accObj.current.b / 255];
+    };
+    let alive = true;
+    const w = list[cur];
+    const go2 = (hex: string | null) => {
+      if (!alive) return;
+      const dom = hex ? hexToRgb(hex) : base;
+      const mix = hex ? 0.65 : 0;
+      const t = [0, 1, 2].map((i) => base[i] + (dom[i] - base[i]) * mix);
+      if (accObj.current.r === 0 && accObj.current.g === 0 && accObj.current.b === 0) {
+        accObj.current = { r: t[0], g: t[1], b: t[2] };
+        apply();
+      } else gsap.to(accObj.current, { r: t[0], g: t[1], b: t[2], duration: 1.2, ease: 'power2.inOut', onUpdate: apply });
+    };
+    if (!w) go2(null);
+    else dominantColor(workCover(w)).then(go2);
+    return () => {
+      alive = false;
+    };
+  }, [cur, list, voice.color, nav]);
+
+  // pre-caricamento del lavoro successivo e del precedente
+  useEffect(() => {
+    [cur + 1, cur + 2, cur - 1].forEach((i) => {
+      const w = list[i];
+      if (!w) return;
+      const urls = [workCover(w), ...w.images.slice(0, 2).map((im) => im.url)];
+      urls.forEach((u) => {
+        if (!u || u.startsWith('data:') || preloaded.has(u)) return;
+        preloaded.add(u);
+        const im = new Image();
+        im.decoding = 'async';
+        im.src = u;
+      });
+    });
+  }, [cur, list]);
+
+  // parallasse del primo piano (puntatore o inclinazione del telefono)
+  useEffect(() => {
+    const el = layer.current;
+    if (!el || prefersReducedMotion()) return;
+    const p = { x: 0, y: 0, sx: 0, sy: 0 };
+    const mv = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      p.x = (e.clientX / innerWidth) * 2 - 1;
+      p.y = (e.clientY / innerHeight) * 2 - 1;
+    };
+    window.addEventListener('pointermove', mv);
+    let raf = 0;
+    const loop = () => {
+      const tx = tilt.active ? tilt.x : p.x;
+      const ty = tilt.active ? tilt.y : p.y;
+      p.sx += (tx - p.sx) * 0.08;
+      p.sy += (ty - p.sy) * 0.08;
+      el.style.transform = `translate3d(${(-p.sx * 9).toFixed(2)}px, ${(-p.sy * 6).toFixed(2)}px, 0)`;
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', mv);
+    };
+  }, []);
   const kind: ViewAnim = !stepped.current ? 'first' : view.dir > 0 ? 'enter-next' : 'enter-prev';
 
   return (
@@ -171,6 +255,8 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
         {!webgl && <div className="ps-bg-fallback" />}
       </div>
       <div className="ps-dim" />
+      <div className="ps-glow" />
+      <Leader done={sceneDone} />
 
       <header className="pf-bar ps-bar">
         <button className="back" data-ui onClick={() => go(`/?voce=${categoria}`, { color: voice.color, short: true })} aria-label={t('back')}>
@@ -186,7 +272,7 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
         </div>
       </header>
 
-      <div className="ps-stage">
+      <div className="ps-stage" ref={layer}>
         {list.length === 0 ? (
           <div className="ps-empty">
             <div className="empty-icon" dangerouslySetInnerHTML={{ __html: iconSvg(voice.icon, 'currentColor', 'transparent', 84) }} />
