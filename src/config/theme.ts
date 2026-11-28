@@ -31,20 +31,6 @@ export const THEME = {
   background: '#000000',
   /** colore "carta" dei testi (crema, non bianco puro) */
   paper: '#efe0c2',
-  /** geometria della pellicola 3D (unita' arbitrarie di scena) */
-  film: { R: 46, A: 1.6, k: 0.2, ph: 0.5, tilt: -0.04, y: 12, z: 3.5, TH: 1.45, height: 12, pitch: 11.2 },
-  /** palette della pellicola: ambra semitrasparente */
-  filmPalette: {
-    base: '#20130a',
-    sheen: 'rgba(120,70,30,.35)',
-    w0: 'rgba(214,150,58,.80)',
-    w1: 'rgba(176,108,34,.74)',
-    w2: 'rgba(130,72,22,.78)',
-    icon: '#150b05',
-    hole: '#c9872c',
-    print1: 'rgba(255,170,70,.85)',
-    print2: 'rgba(235,150,50,.7)',
-  },
   /** grading vintage applicato a tutta la scena */
   grade: {
     saturation: 0.78, // 1 = colori pieni

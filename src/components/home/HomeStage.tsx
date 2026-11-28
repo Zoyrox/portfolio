@@ -2,11 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { THEME, VOICES, hexToRgb, type Category } from '@/config/theme';
+import { THEME, VOICES, hexToRgb } from '@/config/theme';
 import { SITE } from '@/config/site';
 import { useSite } from '@/lib/DataProvider';
 import { useLang } from '@/lib/i18n';
-import { workCover } from '@/lib/data';
 import { sound } from '@/lib/audio';
 import { fx, resetFx } from '@/lib/fx';
 import { detectQuality, hasWebGL, type Quality } from '@/lib/quality';
@@ -15,7 +14,6 @@ import { LangToggle, MuteButton } from '@/components/ui/Controls';
 import { Carousel } from './carousel';
 import TitleRoll from './TitleRoll';
 import Fallback2D from './Fallback2D';
-import type { PreviewData } from './previewScreen';
 
 const Scene = dynamic(() => import('./Scene'), { ssr: false });
 
@@ -27,7 +25,7 @@ const mix = (a: string, b: string, f: number) => {
 const mod5 = (i: number) => ((i % 5) + 5) % 5;
 
 export default function HomeStage() {
-  const { works, about, demo } = useSite();
+  const { demo } = useSite();
   const { t } = useLang();
   const { go } = useTransition();
   const stage = useRef<HTMLDivElement>(null);
@@ -38,6 +36,7 @@ export default function HomeStage() {
   const [quality, setQuality] = useState<Quality | null>(null);
   const [webgl, setWebgl] = useState(true);
   const forcedQ = useRef(false);
+  const [ready, setReady] = useState(false);
 
   // inizializzazione lato client: qualita', WebGL, voce di ritorno
   useEffect(() => {
@@ -45,8 +44,10 @@ export default function HomeStage() {
     car.speed = 0;
     const qs = new URLSearchParams(location.search);
     forcedQ.current = qs.has('q');
-    setWebgl(hasWebGL());
+    const gl = hasWebGL();
+    setWebgl(gl);
     setQuality(detectQuality());
+    if (!gl) fx.pageReady?.();
     const i = VOICES.findIndex((v) => v.id === qs.get('voce'));
     if (i >= 0) {
       car.reset(i);
@@ -76,7 +77,6 @@ export default function HomeStage() {
     const loop = (now: number) => {
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
-      car.speed = fx.speed;
       car.update(dt);
       const i0 = Math.floor(car.pos);
       const c = mix(VOICES[mod5(i0)].color, VOICES[mod5(i0 + 1)].color, car.pos - i0);
@@ -94,28 +94,10 @@ export default function HomeStage() {
     };
   }, [car, go]);
 
-  const preview = useMemo<PreviewData>(() => {
-    const cats: Category[] = ['fotografia', 'cinema', 'grafica'];
-    return {
-      covers: cats.map((c) =>
-        works
-          .filter((w) => w.category === c)
-          .sort((a, b) => a.position - b.position)
-          .map(workCover)
-          .filter((u): u is string => !!u),
-      ),
-      aboutPhoto: about.photo_url,
-      name: SITE.name,
-      school: SITE.school,
-      study: SITE.study,
-      emptyText: t('emptyTitle'),
-    };
-  }, [works, about.photo_url, t]);
-
   return (
     <div
       ref={stage}
-      className={`stage ${quality === 'low' ? 'q-low' : ''}`}
+      className={`stage ${quality === 'low' ? 'q-low' : ''} ${ready || !webgl ? 'is-ready' : ''}`}
       style={{ ['--acc' as string]: VOICES[idx].color, ['--glow' as string]: THEME.glow }}
     >
       <div className="stage-glow" />
@@ -125,9 +107,12 @@ export default function HomeStage() {
             key={quality}
             car={car}
             quality={quality}
-            preview={preview}
             watchFps={!forcedQ.current}
             onLowFps={() => setQuality('low')}
+            onReady={() => {
+              setReady(true);
+              fx.pageReady?.();
+            }}
           />
         )}
         {quality && !webgl && <Fallback2D car={car} />}

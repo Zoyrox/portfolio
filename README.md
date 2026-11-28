@@ -1,6 +1,6 @@
 # Portfolio di Nikol Inozemtseva
 
-Sito portfolio (cinema, grafica, fotografia) con una home 3D: un portatile realistico, una pellicola vintage che gira davanti allo schermo e un faro teatrale bianco che illumina la voce al centro. Il sito è statico: si può pubblicare su GitHub Pages, su Vercel o su un hosting classico come Tophost, senza cambiare il codice.
+Sito portfolio (cinema, grafica, fotografia) con una home 3D: una pellicola 35 mm realistica vista da vicino, con perforazioni, codici di bordo e profondità di campo, e un faro teatrale bianco che illumina la voce al centro. Cliccando una voce la camera si tuffa nel fotogramma e si entra nel portfolio di quella categoria. Il sito è statico: si può pubblicare su GitHub Pages, su Vercel o su un hosting classico come Tophost, senza cambiare il codice.
 
 Tecnologie: Next.js (App Router, esportazione statica), TypeScript, React Three Fiber (three.js), GSAP, Supabase (Auth, database, Storage).
 
@@ -23,13 +23,13 @@ Parametri utili nell'indirizzo, per fare delle prove: `?q=low` forza la qualità
 
 Nella home i comandi sono: rotella del mouse, trackpad, trascinamento con il mouse, swipe sul telefono, frecce della tastiera. La pellicola si aggancia sempre a un fotogramma. Un clic su una voce laterale la porta al centro, un clic su quella centrale la apre (anche Invio o Spazio). Il pulsante IT/EN cambia lingua, l'altoparlante attiva o disattiva i suoni (la scelta viene ricordata).
 
-Le pagine Fotografia, Cinema e Grafica mostrano un lavoro per schermata, con scorrimento verticale a scatti. Se un lavoro ha più immagini si scorrono di lato. Le immagini non vengono mai ritagliate. I video sono solo link YouTube o Vimeo: si vede la miniatura e il player parte al clic.
+Le pagine Fotografia, Cinema e Grafica mostrano un lavoro alla volta in primo piano, come una stampa vintage (o uno schermo da proiezione per i video), sopra la pellicola 3D sfocata. Si passa al lavoro successivo con la rotella, lo swipe verticale, le frecce su/giù o toccando la striscia di miniature in basso; se un lavoro ha più immagini si scorrono di lato. Le immagini non vengono mai ritagliate. I video sono solo link YouTube o Vimeo: si vede la miniatura e il player parte al clic.
 
 ## 3. Cambiare colori e resa vintage
 
 Tutto è in un unico file: `src/config/theme.ts`.
 - Colori del bagliore e delle pagine: Fotografia `#3B82F6`, Cinema `#F59E0B`, Grafica `#EC4899`, Chi sono `#8B5CF6`, Contatti `#2DD4BF`.
-- Sezione `grade`: saturazione, grana, sbavature di luce, vignettatura e toni della scena 3D.
+- Sezione `grade`: saturazione, grana, sbavature di luce, vignettatura e toni della scena 3D (si applica a home e portfolio).
 - Sezione `spotlight`: intensità del faro bianco (`opacity` per il cono, `pool` per la macchia sul fotogramma).
 
 Nome, scuola e indirizzo di studio sono in `src/config/site.ts`.
@@ -115,9 +115,9 @@ Per evitare la pausa, il repository include `.github/workflows/keepalive.yml`: d
 
 - `src/config/theme.ts`: colori, voci della home, resa vintage. `src/config/site.ts`: dati fissi.
 - `src/app/`: pagine (home, categorie, chi sono, contatti, admin).
-- `src/components/home/`: scena 3D (portatile, pellicola, faro), comandi del carosello, titolo.
+- `src/components/home/`: scena 3D della home (pellicola 35 mm in `film.ts`, faro e post-processing in `filmWorld.ts`), comandi del carosello, titolo.
 - `src/components/transition/`: transizione "proiettore".
-- `src/components/work/`, `src/components/pages/`: pagine pubbliche. `src/components/admin/`: pannello admin.
+- `src/components/work/`: portfolio (scena 3D di sfondo, stampe in primo piano, navigazione). `src/components/pages/`: Chi sono e Contatti. `src/components/admin/`: pannello admin.
 - `src/lib/`: Supabase, dati, lingue, audio, qualità, ridimensionamento immagini.
 - `src/icons/icons.ts`: le cinque icone originali (fotocamera, cinepresa, penna Bézier, persona, busta).
 - `src/data/sample.ts`: dati di esempio della modalità demo.

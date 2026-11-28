@@ -48,81 +48,84 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
     (href: string, opts: GoOptions = {}) => {
       if (busy.current || !root.current) return;
       busy.current = true;
-      const color = opts.color ?? '#F59E0B';
       const reduced = prefersReducedMotion();
       const r = root.current;
-      gsap.set(r, { display: 'block' });
-      gsap.set(fill.current, { backgroundColor: color, opacity: 0 });
+      gsap.set(r, { display: 'block', opacity: 1 });
+      gsap.set(fill.current, { backgroundColor: reduced ? '#000' : '#fff4de', opacity: 0 });
       gsap.set([beam.current, grain.current, flash.current], { opacity: 0 });
 
-      // attende il cambio di pagina (con un limite di sicurezza)
+      // attende il cambio di pagina e che la nuova scena sia pronta (con un limite di sicurezza)
       const navigated = new Promise<void>((res) => {
         waiter.current = res;
         setTimeout(res, 2500);
       });
-      const finish = () => {
+      const ready = new Promise<void>((res) => {
+        fx.pageReady = res;
+        setTimeout(res, 3500);
+      });
+      const finish = async () => {
+        await ready;
+        fx.pageReady = null;
+        fx.startEnter?.();
+        fx.startEnter = null;
         gsap.to(r, {
           opacity: 0,
-          duration: reduced ? 0.25 : 0.45,
+          duration: reduced ? 0.25 : 0.5,
           ease: 'power1.out',
           onComplete: () => {
             gsap.set(r, { display: 'none', opacity: 1 });
             resetFx();
+            fx.entering = false;
             busy.current = false;
           },
         });
       };
+      const push = () => {
+        router.push(href);
+        navigated.then(finish);
+      };
 
       if (reduced) {
-        gsap.set(r, { opacity: 1 });
-        gsap.to(fill.current, {
-          opacity: 1,
-          duration: 0.25,
-          onComplete: () => {
-            router.push(href);
-            navigated.then(finish);
-          },
-        });
+        fx.entering = false;
+        gsap.to(fill.current, { opacity: 1, duration: 0.25, onComplete: push });
         return;
       }
 
       const tl = gsap.timeline();
       if (opts.short) {
-        // ritorno: versione breve (~0,5 s), un solo lampo morbido
+        // ritorno alla home: versione breve (~0,5 s), un solo lampo morbido
+        fx.entering = false;
         sound.startProjector();
         tl.to(grain.current, { opacity: 0.6, duration: 0.2 }, 0)
-          .to(beam.current, { opacity: 0.7, scale: 1.2, duration: 0.25, ease: 'power1.in' }, 0)
-          .to(flash.current, { opacity: 0.55, duration: 0.07 }, 0.2)
+          .to(flash.current, { opacity: 0.7, duration: 0.08 }, 0.2)
           .to(fill.current, { opacity: 1, duration: 0.12 }, 0.22)
           .call(() => {
             sound.stopProjector(0.15);
-            router.push(href);
-            navigated.then(finish);
+            push();
           }, [], 0.3)
           .to(flash.current, { opacity: 0, duration: 0.2 }, 0.3);
         return;
       }
 
-      // versione completa (~1,2 s)
+      // versione completa (~1,2 s): la camera si tuffa nel fotogramma, lampo, poi il portfolio
+      fx.entering = true;
       sound.startProjector();
-      tl.to(fx, { speed: 16, duration: 0.7, ease: 'power2.in' }, 0)
-        .to(fx, { boost: 1, duration: 0.7, ease: 'power1.in' }, 0)
-        // sfarfallio dello schermo: 2 dip + 1 lampo finale = 3 eventi luminosi al secondo al massimo
+      tl.to(fx, { dolly: 1, duration: 1.0, ease: 'none' }, 0)
+        .to(fx, { boost: 1, duration: 1.0, ease: 'power1.in' }, 0)
+        // 2 sfarfallii leggeri + 1 lampo finale = al massimo 3 eventi luminosi al secondo
         .to(fx, { flicker: 0.6, duration: 0.05 }, 0.25)
         .to(fx, { flicker: 0, duration: 0.18 }, 0.3)
         .to(fx, { flicker: 0.6, duration: 0.05 }, 0.6)
         .to(fx, { flicker: 0, duration: 0.18 }, 0.65)
-        .to(grain.current, { opacity: 0.75, duration: 0.4 }, 0.35)
-        .to(beam.current, { opacity: 0.9, scale: 1.4, duration: 0.55, ease: 'power2.in' }, 0.4)
-        .call(() => sound.flash(), [], 0.92)
-        .to(flash.current, { opacity: 0.9, duration: 0.08 }, 0.95)
-        .to(fill.current, { opacity: 1, duration: 0.12 }, 1.0)
+        .to(grain.current, { opacity: 0.6, duration: 0.5 }, 0.4)
+        .call(() => sound.flash(), [], 0.9)
+        .to(flash.current, { opacity: 0.95, duration: 0.08 }, 0.92)
+        .to(fill.current, { opacity: 1, duration: 0.1 }, 1.0)
         .call(() => {
           sound.stopProjector(0.2);
-          router.push(href);
-          navigated.then(finish);
-        }, [], 1.1)
-        .to(flash.current, { opacity: 0, duration: 0.25 }, 1.1);
+          push();
+        }, [], 1.08)
+        .to(flash.current, { opacity: 0, duration: 0.2 }, 1.1);
     },
     [router],
   );
