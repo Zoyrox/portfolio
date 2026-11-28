@@ -1,0 +1,50 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { VOICES } from '@/config/theme';
+import type { Work } from '@/lib/data';
+import { LangToggle } from '@/components/ui/Controls';
+import WorkView from '@/components/work/WorkView';
+
+/** Anteprima dal vivo: mostra il lavoro con gli stessi componenti e gli stessi stili del sito pubblico. */
+export default function Preview({ work }: { work: Work }) {
+  const [dev, setDev] = useState<'phone' | 'pc'>('phone');
+  const box = useRef<HTMLDivElement>(null);
+  const [bw, setBw] = useState(380);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBw(el.clientWidth));
+    ro.observe(el);
+    setBw(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const voice = VOICES.find((v) => v.id === work.category)!;
+  const W = dev === 'phone' ? 390 : 1280;
+  const H = dev === 'phone' ? 844 : 720;
+  const shown = dev === 'phone' ? Math.min(bw, 250) : bw;
+  const k = shown / W;
+  return (
+    <div className="prev" ref={box}>
+      <div className="prev-bar">
+        <div className="seg2">
+          <b className={dev === 'phone' ? 'on' : ''} onClick={() => setDev('phone')}>
+            Telefono
+          </b>
+          <b className={dev === 'pc' ? 'on' : ''} onClick={() => setDev('pc')}>
+            PC
+          </b>
+        </div>
+        <LangToggle />
+      </div>
+      <div className={`prev-frame ${dev}`} style={{ width: W * k, height: H * k }}>
+        <div className="ps ps-embed" style={{ width: W, height: H, transform: `scale(${k})`, transformOrigin: '0 0', ['--acc' as string]: voice.color }}>
+          <div className="ps-embed-bg" />
+          <div className="ps-stage">
+            <WorkView key={work.id + dev} work={work} index={0} total={1} anim="none" play />
+          </div>
+        </div>
+      </div>
+      <p className="muted prev-note">Anteprima dal vivo: si aggiorna mentre scrivi. Cambia dispositivo e lingua per controllare tutto.</p>
+    </div>
+  );
+}

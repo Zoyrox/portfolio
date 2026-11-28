@@ -12,6 +12,7 @@ import { detectQuality, hasWebGL, type Quality } from '@/lib/quality';
 import { useTransition } from '@/components/transition/TransitionProvider';
 import { LangToggle, MuteButton } from '@/components/ui/Controls';
 import { Carousel } from './carousel';
+import Leader from '@/components/ui/Leader';
 import TitleRoll from './TitleRoll';
 import Fallback2D from './Fallback2D';
 
@@ -118,6 +119,7 @@ export default function HomeStage() {
         )}
         {quality && !webgl && <Fallback2D car={car} />}
       </div>
+      <Leader done={ready || !webgl} />
       <div className="stage-vig" />
       <div className="stage-grain" />
 

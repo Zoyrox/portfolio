@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { THEME, VOICES } from '@/config/theme';
 import { fx } from '@/lib/fx';
+import { tilt } from '@/lib/tilt';
 import type { Quality } from '@/lib/quality';
 import { loadIconImage } from '@/icons/icons';
 import { Carousel, mod } from './carousel';
@@ -170,8 +171,10 @@ function Content({ car, quality, watchFps, onLowFps, onReady }: Props) {
     // pose di riposo (interpolata tra telefono e desktop) e tuffo nel fotogramma
     const p0 = vA.current.lerpVectors(POSE_PHONE.pos, POSE_DESK.pos, tt);
     const l0 = vB.current.lerpVectors(POSE_PHONE.look, POSE_DESK.look, tt);
-    par.current.sx += (par.current.x - par.current.sx) * Math.min(1, dt * 3);
-    par.current.sy += (par.current.y - par.current.sy) * Math.min(1, dt * 3);
+    const gx = tilt.active ? tilt.x : par.current.x;
+    const gy = tilt.active ? tilt.y : par.current.y;
+    par.current.sx += (gx - par.current.sx) * Math.min(1, dt * 3);
+    par.current.sy += (gy - par.current.sy) * Math.min(1, dt * 3);
     const sway = Math.sin(state.clock.elapsedTime * 0.35) * 0.18;
     const px = (par.current.sx * 1.4 + sway) * (1 - d);
     cam.position.set(cp.x + THREE.MathUtils.lerp(p0.x + px, POSE_DOLLY.pos.x, d), cp.y + THREE.MathUtils.lerp(p0.y - par.current.sy * 0.5, POSE_DOLLY.pos.y, d), cp.z + THREE.MathUtils.lerp(p0.z, POSE_DOLLY.pos.z, d));
