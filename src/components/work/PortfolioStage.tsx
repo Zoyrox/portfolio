@@ -1,6 +1,5 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
 import gsap from 'gsap';
 import { VOICES, hexToRgb, type Category } from '@/config/theme';
 import { useSite } from '@/lib/DataProvider';
@@ -9,37 +8,33 @@ import { workCover, type Work } from '@/lib/data';
 import { sound } from '@/lib/audio';
 import { dominantColor } from '@/lib/color';
 import { tilt } from '@/lib/tilt';
-import Leader from '@/components/ui/Leader';
 import { fx } from '@/lib/fx';
-import { detectQuality, hasWebGL, prefersReducedMotion, type Quality } from '@/lib/quality';
+import { prefersReducedMotion } from '@/lib/quality';
 import { iconSvg } from '@/icons/icons';
 import { useTransition } from '@/components/transition/TransitionProvider';
 import { LangToggle, MuteButton } from '@/components/ui/Controls';
+import Leader from '@/components/ui/Leader';
+import Hall from './Hall';
 import WorkView, { type ViewAnim } from './WorkView';
-import type { PortNav } from './PortScene';
 
-const PortScene = dynamic(() => import('./PortScene'), { ssr: false });
 const pad = (n: number) => String(n).padStart(2, '0');
 const preloaded = new Set<string>();
 
-/** Portfolio di una categoria: pellicola 3D sfocata sullo sfondo, lavoro in primo piano, navigazione animata. */
+/** Portfolio di una categoria: una sala di cinema con il lavoro proiettato sul telo; si scorre come una pellicola. */
 export default function PortfolioStage({ categoria }: { categoria: Category }) {
   const { works, loading } = useSite();
   const { t } = useLang();
   const { go } = useTransition();
   const voice = VOICES.find((v) => v.id === categoria)!;
   const list = useMemo(() => works.filter((w) => w.category === categoria).sort((a, b) => a.position - b.position), [works, categoria]);
-  const covers = useMemo(() => list.slice(0, 5).map(workCover), [list]);
 
   const stage = useRef<HTMLDivElement>(null);
-  const nav = useRef<PortNav>({ pos: 0, enter: 0, acc: [0.23, 0.51, 0.96] }).current;
   const layer = useRef<HTMLDivElement>(null);
   const accObj = useRef({ r: 0, g: 0, b: 0 });
   const [view, setView] = useState<{ cur: number; prev: number | null; dir: 1 | -1 }>({ cur: 0, prev: null, dir: 1 });
   const [play, setPlay] = useState(false);
-  const [quality, setQuality] = useState<Quality | null>(null);
-  const [webgl, setWebgl] = useState(true);
-  const forcedQ = useRef(false);
+  const [nudge, setNudge] = useState(false);
+  const [sceneDone, setSceneDone] = useState(false);
   const stepped = useRef(false);
   const lock = useRef(false);
   const curRef = useRef(0);
@@ -57,27 +52,23 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
     if (categoria === 'fotografia') sound.shutter();
     else if (categoria === 'cinema') sound.clap();
     else sound.slide();
-    if (prefersReducedMotion()) nav.enter = 1;
-    else gsap.to(nav, { enter: 1, duration: 1.3, ease: 'power2.out' });
-  }, [nav, categoria]);
+  }, [categoria]);
 
   useEffect(() => {
-    const qs = new URLSearchParams(location.search);
-    forcedQ.current = qs.has('q');
-    const gl = hasWebGL();
-    setWebgl(gl);
-    setQuality(detectQuality());
     via.current = fx.entering;
     if (via.current) fx.startEnter = begin;
-    if (!gl) {
-      setSceneDone(true);
-      fx.pageReady?.();
-      if (!via.current) begin();
-    }
     return () => {
       if (fx.startEnter === begin) fx.startEnter = null;
     };
   }, [begin]);
+
+  // pronta appena i dati sono disponibili (qui non c'e' una scena 3D da attendere)
+  useEffect(() => {
+    if (loading) return;
+    setSceneDone(true);
+    fx.pageReady?.();
+    if (!via.current) begin();
+  }, [loading, begin]);
 
   const step = useCallback(
     (to: number) => {
@@ -92,10 +83,9 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
       const d = next > curRef.current ? 1 : -1;
       setView((v) => ({ cur: next, prev: v.cur, dir: d }));
       curRef.current = next;
-      gsap.to(nav, { pos: next, duration: 1, ease: 'power3.inOut' });
-      setTimeout(() => (lock.current = false), 850);
+      setTimeout(() => (lock.current = false), 1000);
     },
-    [nav, categoria],
+    [categoria],
   );
 
   // rotella, swipe verticale, tastiera
@@ -125,6 +115,10 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
       const dx = e.clientX - x0;
       if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.3) step(curRef.current + (dy < 0 ? 1 : -1));
     };
+    const slides = (dir: number) => {
+      const sc = el.querySelector('.wv:not(.rolling) .wv-slides, .wv .wv-slides') as HTMLElement | null;
+      sc?.scrollBy({ left: dir * sc.clientWidth, behavior: 'smooth' });
+    };
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input,textarea')) return;
       if (e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !(e.target as HTMLElement)?.closest?.('button'))) {
@@ -133,7 +127,9 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
       } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
         e.preventDefault();
         step(curRef.current - 1);
-      } else if (e.key === 'Home') step(0);
+      } else if (e.key === 'ArrowRight') slides(1);
+      else if (e.key === 'ArrowLeft') slides(-1);
+      else if (e.key === 'Home') step(0);
       else if (e.key === 'End') step(listLen.current - 1);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -149,30 +145,14 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
     };
   }, [step]);
 
-  // con l'arrivo diretto (senza transizione) l'ingresso parte appena la scena e' pronta
-  const [sceneDone, setSceneDone] = useState(false);
-  const sceneReady = () => {
-    setSceneDone(true);
-    fx.pageReady?.();
-    if (!via.current) begin();
-  };
-  // senza lavori o senza 3D non c'e' nulla da attendere
-  useEffect(() => {
-    if (!loading && list.length === 0 && quality) {
-      setSceneDone(true);
-      fx.pageReady?.();
-      if (!via.current) begin();
-    }
-  }, [loading, list.length, quality, begin]);
-
   const cur = Math.min(view.cur, Math.max(0, list.length - 1));
+  const kind: ViewAnim = !stepped.current ? 'first' : view.dir > 0 ? 'enter-next' : 'enter-prev';
 
   // bagliore: il colore della categoria si mescola con quello dominante dell'immagine corrente
   useEffect(() => {
     const base = hexToRgb(voice.color);
     const apply = () => {
       stage.current?.style.setProperty('--acc', `rgb(${Math.round(accObj.current.r)},${Math.round(accObj.current.g)},${Math.round(accObj.current.b)})`);
-      nav.acc = [accObj.current.r / 255, accObj.current.g / 255, accObj.current.b / 255];
     };
     let alive = true;
     const w = list[cur];
@@ -180,26 +160,25 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
       if (!alive) return;
       const dom = hex ? hexToRgb(hex) : base;
       const mix = hex ? 0.65 : 0;
-      const t = [0, 1, 2].map((i) => base[i] + (dom[i] - base[i]) * mix);
+      const tg = [0, 1, 2].map((i) => base[i] + (dom[i] - base[i]) * mix);
       if (accObj.current.r === 0 && accObj.current.g === 0 && accObj.current.b === 0) {
-        accObj.current = { r: t[0], g: t[1], b: t[2] };
+        accObj.current = { r: tg[0], g: tg[1], b: tg[2] };
         apply();
-      } else gsap.to(accObj.current, { r: t[0], g: t[1], b: t[2], duration: 1.2, ease: 'power2.inOut', onUpdate: apply });
+      } else gsap.to(accObj.current, { r: tg[0], g: tg[1], b: tg[2], duration: 1.2, ease: 'power2.inOut', onUpdate: apply });
     };
     if (!w) go2(null);
     else dominantColor(workCover(w)).then(go2);
     return () => {
       alive = false;
     };
-  }, [cur, list, voice.color, nav]);
+  }, [cur, list, voice.color]);
 
   // pre-caricamento del lavoro successivo e del precedente
   useEffect(() => {
     [cur + 1, cur + 2, cur - 1].forEach((i) => {
       const w = list[i];
       if (!w) return;
-      const urls = [workCover(w), ...w.images.slice(0, 2).map((im) => im.url)];
-      urls.forEach((u) => {
+      [workCover(w), ...w.images.slice(0, 2).map((im) => im.url)].forEach((u) => {
         if (!u || u.startsWith('data:') || preloaded.has(u)) return;
         preloaded.add(u);
         const im = new Image();
@@ -235,27 +214,22 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
       window.removeEventListener('pointermove', mv);
     };
   }, []);
-  const kind: ViewAnim = !stepped.current ? 'first' : view.dir > 0 ? 'enter-next' : 'enter-prev';
+
+  // "colpetto" iniziale: se ci sono altri lavori, il fotogramma sale un attimo per far capire che si puo' scorrere
+  useEffect(() => {
+    if (!play || list.length < 2 || stepped.current || prefersReducedMotion()) return;
+    const a = setTimeout(() => {
+      if (stepped.current) return;
+      setNudge(true);
+      setTimeout(() => setNudge(false), 1100);
+    }, 3200);
+    return () => clearTimeout(a);
+  }, [play, list.length]);
+
+  const multi = list.length > 1;
 
   return (
-    <div ref={stage} className={`ps ${play ? 'is-play' : ''}`} style={{ ['--acc' as string]: voice.color }}>
-      <div className="ps-bg">
-        {quality && webgl && !loading && (
-          <PortScene
-            key={quality + covers.join('|').length}
-            covers={covers}
-            accent={voice.color}
-            quality={quality}
-            nav={nav}
-            watchFps={!forcedQ.current}
-            onLowFps={() => setQuality('low')}
-            onReady={sceneReady}
-          />
-        )}
-        {!webgl && <div className="ps-bg-fallback" />}
-      </div>
-      <div className="ps-dim" />
-      <div className="ps-glow" />
+    <div ref={stage} className={`ps ps-hall ${play ? 'is-play' : ''} ${nudge ? 'nudge' : ''}`} style={{ ['--acc' as string]: voice.color }}>
       <Leader done={sceneDone} />
 
       <header className="pf-bar ps-bar">
@@ -273,6 +247,7 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
       </header>
 
       <div className="ps-stage" ref={layer}>
+        <Hall open={play} />
         {list.length === 0 ? (
           <div className="ps-empty">
             <div className="empty-icon" dangerouslySetInnerHTML={{ __html: iconSvg(voice.icon, 'currentColor', 'transparent', 84) }} />
@@ -303,8 +278,18 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
             {pad(cur + 1)}
             <small>/ {pad(list.length)}</small>
           </div>
-          <Timeline list={list} cur={cur} onSelect={step} />
-          {list.length > 1 && <div className="ps-hint">{t('nextHint')}</div>}
+          {multi && (
+            <>
+              <Timeline list={list} cur={cur} onSelect={step} />
+              <div className="ps-more" aria-hidden="true">
+                {cur > 0 && <span className="up">▲</span>}
+                {cur < list.length - 1 && <span className="down">▼</span>}
+              </div>
+              <div className="ps-hint">
+                {cur < list.length - 1 ? t('nextHint') : t('prevHint')}
+              </div>
+            </>
+          )}
         </>
       )}
       <div className="vig" />
