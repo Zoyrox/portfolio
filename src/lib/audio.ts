@@ -25,6 +25,19 @@ class SoundEngine {
       if (!Number.isNaN(v)) this.volume = Math.min(1, Math.max(0, v));
       this.ambient = localStorage.getItem(KEY_AMB) !== '0';
     } catch {}
+    // fuori dal sito (altra scheda, altra app, schermo bloccato): tutto in silenzio
+    const sync = () => {
+      const c = this.ctx;
+      if (!c) return;
+      if (document.hidden) void c.suspend().catch(() => {});
+      else void c.resume().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pagehide', () => void this.ctx?.suspend().catch(() => {}));
+    window.addEventListener('pageshow', sync);
+    window.addEventListener('blur', () => {
+      if (document.hidden) sync();
+    });
   }
 
   /** Registra l'ascolto della prima interazione utente (richiesto dai browser per l'audio). */
@@ -40,7 +53,7 @@ class SoundEngine {
 
   private ensure(): Ctx | null {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.ctx.state === 'suspended' && !document.hidden) void this.ctx.resume();
       return this.ctx;
     }
     const first = true;
