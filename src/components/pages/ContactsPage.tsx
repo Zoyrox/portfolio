@@ -12,7 +12,7 @@ const ensureUrl = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v}`);
 
 function ContactsContent({ play }: { play: boolean }) {
   const { contacts } = useSite();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const stick = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
   const links = useRef<HTMLUListElement>(null);
@@ -71,12 +71,12 @@ function ContactsContent({ play }: { play: boolean }) {
             <dd className="serif">{SITE.name}</dd>
           </div>
           <div>
-            <dt>{t('school')}</dt>
-            <dd>{SITE.school}</dd>
+            <dt>{lang === 'it' ? 'Titolo' : 'Title'}</dt>
+            <dd className="serif">{lang === 'it' ? 'Parliamone' : 'Let’s talk'}</dd>
           </div>
           <div>
-            <dt>{t('study')}</dt>
-            <dd>{SITE.study}</dd>
+            <dt>{lang === 'it' ? 'Genere' : 'Genre'}</dt>
+            <dd>Cinema · Grafica · Fotografia</dd>
           </div>
           <div className="ciak-take">
             <span>SCENA 1</span>

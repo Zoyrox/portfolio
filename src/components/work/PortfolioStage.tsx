@@ -34,6 +34,7 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
   const [view, setView] = useState<{ cur: number; prev: number | null; dir: 1 | -1 }>({ cur: 0, prev: null, dir: 1 });
   const [play, setPlay] = useState(false);
   const [nudge, setNudge] = useState(false);
+  const [cine, setCine] = useState(false);
   const [sceneDone, setSceneDone] = useState(false);
   const stepped = useRef(false);
   const lock = useRef(false);
@@ -69,6 +70,28 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
     fx.pageReady?.();
     if (!via.current) begin();
   }, [loading, begin]);
+
+  const toggleCine = useCallback((on?: boolean) => {
+    setCine((c) => {
+      const n = on ?? !c;
+      try {
+        if (n && !document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => {});
+        if (!n && document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+      } catch {}
+      return n;
+    });
+  }, []);
+
+  useEffect(() => {
+    const fc = () => {
+      if (!document.fullscreenElement) setCine(false);
+    };
+    document.addEventListener('fullscreenchange', fc);
+    return () => {
+      document.removeEventListener('fullscreenchange', fc);
+      if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+    };
+  }, []);
 
   const step = useCallback(
     (to: number) => {
@@ -129,6 +152,8 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
         step(curRef.current - 1);
       } else if (e.key === 'ArrowRight') slides(1);
       else if (e.key === 'ArrowLeft') slides(-1);
+      else if (e.key === 'Escape') toggleCine(false);
+      else if (e.key === 'f' || e.key === 'F') toggleCine();
       else if (e.key === 'Home') step(0);
       else if (e.key === 'End') step(listLen.current - 1);
     };
@@ -143,7 +168,7 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
       el.removeEventListener('pointerup', onUp);
       window.removeEventListener('keydown', onKey);
     };
-  }, [step]);
+  }, [step, toggleCine]);
 
   const cur = Math.min(view.cur, Math.max(0, list.length - 1));
   const kind: ViewAnim = !stepped.current ? 'first' : view.dir > 0 ? 'enter-next' : 'enter-prev';
@@ -229,7 +254,7 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
   const multi = list.length > 1;
 
   return (
-    <div ref={stage} className={`ps ps-hall ${play ? 'is-play' : ''} ${nudge ? 'nudge' : ''}`} style={{ ['--acc' as string]: voice.color }}>
+    <div ref={stage} className={`ps ps-hall ${play ? 'is-play' : ''} ${nudge ? 'nudge' : ''} ${cine ? 'cine' : ''}`} style={{ ['--acc' as string]: voice.color }}>
       <Leader done={sceneDone} />
 
       <header className="pf-bar ps-bar">
@@ -241,6 +266,11 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
         </button>
         <div className="pf-title serif">{t(`voice.${categoria}`)}</div>
         <div className="pf-right">
+          <button className="cine-btn" data-ui onClick={() => toggleCine()} aria-label={t('cineMode')} aria-pressed={cine} title="F">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </svg>
+          </button>
           <LangToggle />
           <MuteButton />
         </div>
@@ -301,8 +331,11 @@ export default function PortfolioStage({ categoria }: { categoria: Category }) {
 function Timeline({ list, cur, onSelect }: { list: Work[]; cur: number; onSelect: (i: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const b = box.current?.children[cur] as HTMLElement | undefined;
-    b?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    // scorre SOLO la striscia (scrollIntoView farebbe spostare anche tutta la pagina)
+    const row = box.current;
+    const b = row?.children[cur] as HTMLElement | undefined;
+    if (!row || !b) return;
+    row.scrollTo({ left: b.offsetLeft - row.clientWidth / 2 + b.clientWidth / 2, behavior: 'smooth' });
   }, [cur]);
   return (
     <div className="ps-tl" data-ui>

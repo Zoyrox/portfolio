@@ -164,8 +164,10 @@ export default function WorkView({ work, index, total, anim, play, onLeft }: Pro
   const go = (i: number) => sc.current?.scrollTo({ left: i * (sc.current?.clientWidth ?? 0), behavior: 'smooth' });
   const arOf = (im: { id: string; width: number | null; height: number | null }) => (im.width && im.height ? im.width / im.height : ars[im.id] ?? 1.5);
 
+  const first = hasVideo ? 16 / 9 : imgs[0] ? arOf(imgs[0]) : 1.5;
+  const portrait = first < 0.95;
   return (
-    <section className="wv" ref={root} aria-label={title}>
+    <section className="wv" ref={root} aria-label={title} data-p={portrait ? 1 : 0}>
       <div className="wv-reel" ref={reel}>
         <div className="wv-media" ref={media}>
           <div className="wv-beam" aria-hidden="true" />
@@ -186,13 +188,26 @@ export default function WorkView({ work, index, total, anim, play, onLeft }: Pro
             {slidesN === 0 && (
               <div className="wv-slide">
                 <Screen ar={1.5}>
-                  <span className="wv-proj-ph" />
+                  <span className="wv-proj-ph wv-soon">
+                    <i />
+                    <b className="serif">{lang === 'it' ? 'Prossimamente' : 'Coming soon'}</b>
+                  </span>
                 </Screen>
               </div>
             )}
           </div>
           {slidesN > 1 && (
             <>
+              <div className="wv-multi" data-ui>
+                <span className="wv-badge">
+                  {cur + 1}/{slidesN} {t('imagesCount')} · ‹ ›
+                </span>
+                <span className="wv-dots">
+                  {Array.from({ length: slidesN }, (_, i) => (
+                    <button key={i} className={i === cur ? 'on' : ''} onClick={() => go(i)} aria-label={`${t('image')} ${i + 1} ${t('of')} ${slidesN}`} />
+                  ))}
+                </span>
+              </div>
               {cur > 0 && (
                 <button className="wv-arrow l" data-ui onClick={() => go(cur - 1)} aria-label="‹">
                   ‹
@@ -207,18 +222,6 @@ export default function WorkView({ work, index, total, anim, play, onLeft }: Pro
           )}
         </div>
         <div className="wv-info" ref={info}>
-          {slidesN > 1 && (
-            <div className="wv-multi" data-ui>
-              <span className="wv-badge">
-                {cur + 1}/{slidesN} {t('imagesCount')} · ‹ ›
-              </span>
-              <span className="wv-dots">
-                {Array.from({ length: slidesN }, (_, i) => (
-                  <button key={i} className={i === cur ? 'on' : ''} onClick={() => go(i)} aria-label={`${t('image')} ${i + 1} ${t('of')} ${slidesN}`} />
-                ))}
-              </span>
-            </div>
-          )}
           <div className="k">
             {t(`voice.${work.category}`)}
             {work.year ? ` · ${work.year}` : ''}
